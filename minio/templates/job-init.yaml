@@ -1,0 +1,53 @@
+{{- if .Values.init.enabled }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: minio-init
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: HookSucceeded
+  labels:
+    app: minio
+spec:
+  backoffLimit: 4
+  ttlSecondsAfterFinished: 300
+  template:
+    metadata:
+      labels:
+        app: minio
+        job: init
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: mc
+          image: "{{ .Values.init.image.repository }}:{{ .Values.init.image.tag }}"
+          imagePullPolicy: {{ .Values.init.image.pullPolicy }}
+          command: ["/bin/bash", "/scripts/init-minio.sh"]
+          env:
+            - name: MINIO_ROOT_USER
+              valueFrom:
+                secretKeyRef:
+                  name: minio-secret
+                  key: root-user
+            - name: MINIO_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: minio-secret
+                  key: root-password
+            - name: SR_BUCKET_NAME
+              value: {{ .Values.minio.srBucketName | quote }}
+            - name: MINIO_DEFAULT_BUCKETS
+              value: {{ .Values.minio.defaultBuckets | quote }}
+            - name: SR_BUCKET_ICEBERG_NAME
+              value: {{ .Values.minio.icebergBucketName | quote }}
+            - name: AWS_REGION
+              value: {{ .Values.minio.region | quote }}
+          volumeMounts:
+            - name: minio-init-script
+              mountPath: /scripts
+      volumes:
+        - name: minio-init-script
+          configMap:
+            name: minio-init-script
+            defaultMode: 0777
+{{- end }}

@@ -1,0 +1,106 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: minio
+  labels:
+    app: minio
+spec:
+  replicas: 1
+  serviceName: minio-svc
+  selector:
+    matchLabels:
+      app: minio
+  template:
+    metadata:
+      labels:
+        app: minio
+    spec:
+      hostname: {{ .Values.hostname }}
+      containers:
+        - name: minio
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command:
+            - minio
+            - server
+            - "--console-address"
+            - ":{{ .Values.service.consolePort }}"
+            - /data
+          env:
+            - name: MINIO_ROOT_USER
+              valueFrom:
+                secretKeyRef:
+                  name: minio-secret
+                  key: root-user
+            - name: MINIO_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: minio-secret
+                  key: root-password
+            - name: MINIO_DOMAIN
+              value: {{ .Values.minio.domain | quote }}
+            - name: AWS_REGION
+              value: {{ .Values.minio.region | quote }}
+            - name: MINIO_DEFAULT_BUCKETS
+              value: {{ .Values.minio.defaultBuckets | quote }}
+            - name: TZ
+              value: {{ .Values.timezone | quote }}
+            - name: MINIO_SERVER_URL
+              value: {{ .Values.minio.publicApiUrl | quote }}
+            - name: MINIO_BROWSER_REDIRECT_URL
+              value: {{ .Values.minio.publicConsoleUrl | quote }}
+          ports:
+            - name: api
+              containerPort: {{ .Values.service.apiPort }}
+            - name: console
+              containerPort: {{ .Values.service.consolePort }}
+          volumeMounts:
+            - name: minio-data
+              mountPath: /data
+            - name: minio-config
+              mountPath: /root/.minio
+          livenessProbe:
+            httpGet:
+              path: /minio/health/live
+              port: api
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            timeoutSeconds: 5
+          readinessProbe:
+            httpGet:
+              path: /minio/health/ready
+              port: api
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 5
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+      volumes:
+        # Config stored on PVC (persistent), keep config persistent
+        # Note: this is a PVC created below in volumeClaimTemplates
+        - name: minio-config
+          persistentVolumeClaim:
+            claimName: minio-config
+  volumeClaimTemplates:
+    - metadata:
+        name: minio-data
+      spec:
+        accessModes:
+          - {{ .Values.persistence.data.accessMode }}
+        resources:
+          requests:
+            storage: {{ .Values.persistence.data.size }}
+        {{- if .Values.persistence.data.storageClass }}
+        storageClassName: {{ .Values.persistence.data.storageClass }}
+        {{- end }}
+    - metadata:
+        name: minio-config
+      spec:
+        accessModes:
+          - {{ .Values.persistence.config.accessMode }}
+        resources:
+          requests:
+            storage: {{ .Values.persistence.config.size }}
+        {{- if .Values.persistence.config.storageClass }}
+        storageClassName: {{ .Values.persistence.config.storageClass }}
+        {{- end }}

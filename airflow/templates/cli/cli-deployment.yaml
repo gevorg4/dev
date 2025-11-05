@@ -1,0 +1,123 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "airflow.fullname" . }}-cli
+  labels:
+    app.kubernetes.io/name: airflow-cli
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/component: cli
+spec:
+  replicas: {{ .Values.cli.replicas }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: airflow-cli
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: airflow-cli
+        app.kubernetes.io/instance: {{ .Release.Name }}
+        app.kubernetes.io/component: cli
+    spec:
+      containers:
+      - name: cli
+        image: {{ template "airflow_image" . }}
+        imagePullPolicy: {{ .Values.images.airflow.pullPolicy }}
+        command: 
+        - /bin/bash
+        - -c
+        args:
+        - |
+          airflow version
+          echo "Airflow version: $(airflow version)"
+          tail -f /dev/null
+        env:
+          - name: CONNECTION_CHECK_MAX_COUNT
+            value: "0"
+          - name: AIRFLOW__CORE__EXECUTOR
+            value: "CeleryExecutor"
+          - name: AIRFLOW__DATABASE__SQL_ALCHEMY_CONN
+            value: "postgresql+psycopg2://airflow:{{ .Values.cli.PG_AIRFLOW_PASS }}@postgres-airflow/airflow"
+          - name: AIRFLOW__CELERY__RESULT_BACKEND
+            value: "db+postgresql://airflow:{{ .Values.cli.PG_AIRFLOW_PASS }}@postgres-airflow/airflow"
+          - name: AIRFLOW__CELERY__BROKER_URL
+            value: "redis://redis:6379/0"
+          - name: AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION
+            value: "true"
+          - name: AIRFLOW__CORE__LOAD_EXAMPLES
+            value: "true"
+          - name: AIRFLOW__CORE__EXECUTION_API_SERVER_URL
+            value: "http://airflow-api-server:8080/execution/"
+          - name: AIRFLOW__SCHEDULER__ENABLE_HEALTH_CHECK
+            value: "true"
+        ports:
+        - containerPort: 8080
+          name: cli
+        volumeMounts:
+          {{- if .Values.dagProcessor.extraVolumeMounts }}
+            {{- tpl (toYaml .Values.dagProcessor.extraVolumeMounts) . | nindent 12 }}
+          {{- end }}
+          - name: logs
+            mountPath: {{ template "airflow_logs" . }}
+            {{- if .Values.logs.persistence.subPath }}
+            subPath: {{ .Values.logs.persistence.subPath }}
+            {{- end }}
+          - name: plugins
+            mountPath: {{ template "airflow_plugins" . }}
+            {{- if .Values.plugins.persistence.subPath }}
+            subPath: {{ .Values.plugins.persistence.subPath }}
+            {{- end }}
+          - name: data
+            mountPath: {{ template "airflow_data" . }}
+            {{- if .Values.datapvc.persistence.subPath }}
+            subPath: {{ .Values.datapvc.persistence.subPath }}
+            {{- end }}
+          - name: notebooks
+            mountPath: {{ template "airflow_notebooks" . }}
+            {{- if .Values.notebooks.persistence.subPath }}
+            subPath: {{ .Values.notebooks.persistence.subPath }}
+            {{- end }}
+          - name: dbt
+            mountPath: {{ template "airflow_dbt" . }}
+            {{- if .Values.dbt.persistence.subPath }}
+            subPath: {{ .Values.dbt.persistence.subPath }}
+            {{- end }}
+        resources:
+          {{- toYaml .Values.cli.resources | nindent 12 }}
+      volumes:
+        {{- if .Values.dags.persistence.enabled }}
+        - name: dags
+          persistentVolumeClaim:
+            claimName: {{ template "airflow_dags_volume_claim" . }}
+        {{- else if .Values.dags.gitSync.enabled }}
+        - name: dags
+          emptyDir: {{- toYaml (default (dict) .Values.dags.gitSync.emptyDirConfig) | nindent 12 }}
+        {{- end }}
+        {{- if .Values.logs.persistence.enabled }}
+        - name: logs
+          persistentVolumeClaim:
+            claimName: {{ template "airflow_logs_volume_claim" . }}
+        {{- else }}
+        - name: logs
+          emptyDir: {{- toYaml (default (dict) .Values.logs.emptyDirConfig) | nindent 12 }}
+        {{- end }}
+        {{- if .Values.plugins.persistence.enabled }}
+        - name: plugins
+          persistentVolumeClaim:
+            claimName: {{ template "airflow_plugins_volume_claim" . }}
+        {{- end }}
+        {{- if .Values.datapvc.persistence.enabled }}
+        - name: data
+          persistentVolumeClaim:
+            claimName: {{ template "airflow_datapvc_volume_claim" . }}
+        {{- end }}
+        {{- if .Values.notebooks.persistence.enabled }}
+        - name: notebooks
+          persistentVolumeClaim:
+            claimName: {{ template "airflow_notebooks_volume_claim" . }}
+        {{- end }}
+        {{- if .Values.dbt.persistence.enabled }}
+        - name: dbt
+          persistentVolumeClaim:
+            claimName: {{ template "airflow_dbt_volume_claim" . }}
+        {{- end }}

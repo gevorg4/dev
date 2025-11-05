@@ -1,0 +1,18 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "airflow.fullname" . }}-cli
+  labels:
+    app.kubernetes.io/name: airflow-cli
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/component: cli
+spec:
+  type: ClusterIP
+  ports:
+  - port: 8080
+    targetPort: cli
+    protocol: TCP
+    name: http
+  selector:
+    app.kubernetes.io/name: airflow-cli
+    app.kubernetes.io/instance: {{ .Release.Name }}

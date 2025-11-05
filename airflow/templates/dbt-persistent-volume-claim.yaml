@@ -1,0 +1,33 @@
+######################################
+## Airflow dbt PersistentVolumeClaim
+######################################
+{{- if and (not .Values.dbt.persistence.existingClaim ) .Values.dbt.persistence.enabled }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ template "airflow_dbt_volume_claim" . }}
+  labels:
+    tier: airflow
+    component: dbt-pvc
+    release: {{ .Release.Name }}
+    chart: "{{ .Chart.Name }}-{{ .Chart.Version }}"
+    heritage: {{ .Release.Service }}
+    {{- with .Values.labels }}
+      {{- toYaml . | nindent 4 }}
+    {{- end }}
+  {{- with .Values.dbt.persistence.annotations }}
+  annotations: {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  accessModes: [{{ .Values.dbt.persistence.accessMode | quote }}]
+  resources:
+    requests:
+      storage: {{ .Values.dbt.persistence.size | quote }}
+  {{- if .Values.dbt.persistence.storageClassName }}
+  {{- if (eq "-" .Values.dbt.persistence.storageClassName) }}
+  storageClassName: ""
+  {{- else }}
+  storageClassName: {{ tpl .Values.dbt.persistence.storageClassName . | quote }}
+  {{- end }}
+  {{- end }}
+{{- end }}

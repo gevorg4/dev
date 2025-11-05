@@ -1,0 +1,55 @@
+{{- if .Values.dagsSync.enabled }}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ include "airflow.fullname" . }}-dags-sync
+spec:
+  schedule: {{ .Values.dagsSync.schedule | quote }}
+  concurrencyPolicy: Forbid
+  suspend: {{ .Values.dagsSync.suspend }}
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          containers:
+          - name: git-clone
+            image: {{ .Values.dagsSync.image.repository }}:{{ .Values.dagsSync.image.tag }}
+            command:
+            - /bin/sh
+            - -c
+            - |
+              set -e
+              echo "Начинаем клонирование репозитория..."
+              git clone https://$GIT_USERNAME:$GIT_PASSWORD@git.corp.myservices.digital/dg/rzd-medicine/airflow-dags.git /tmp/repo
+              
+              echo "Синхронизируем файлы с помощью rsync..."
+              mkdir -p /opt/airflow/dags
+              rsync -ruv --delete --exclude='.*' /tmp/repo/dags/ /opt/airflow/dags/
+              
+              echo "Синхронизация завершена. Содержимое /opt/airflow/dags:"
+              ls -la /opt/airflow/dags/
+              echo "Всего файлов: $(find /opt/airflow/dags -type f | wc -l)"
+            env:
+            - name: GIT_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.gitSyncSecret.secretName }}
+                  key: GIT_SYNC_USERNAME
+            - name: GIT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.gitSyncSecret.secretName }}
+                  key: GIT_SYNC_PASSWORD
+            volumeMounts:
+            {{- if .Values.dags.persistence.enabled }}
+              {{- include "airflow_dags_mount" . | nindent 12 }}
+            {{- end }}
+          restartPolicy: Never
+          volumes:
+            {{- if .Values.dags.persistence.enabled }}
+            - name: dags
+              persistentVolumeClaim:
+                claimName: {{ template "airflow_dags_volume_claim" . }}
+            {{- end }}
+      backoffLimit: 2
+{{- end }}

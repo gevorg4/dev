@@ -1,0 +1,21 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: dbt-profiles
+  annotations:
+    "helm.sh/hook": pre-install
+    "helm.sh/hook-weight": "-10"
+    "helm.sh/hook-delete-policy": before-hook-creation
+data:
+  profiles.yml: |
+    shop:
+      target: dev
+      outputs:
+        dev:
+          type: starrocks
+          host: {{ .Values.starrocks.fe.service }}
+          port: {{ .Values.starrocks.fe.queryPort }}
+          username: {{ .Values.starrocks.user }}
+          password: {{ .Values.starrocks.password | quote }}
+          schema: store__raw
+          threads: 1

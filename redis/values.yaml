@@ -1,0 +1,48 @@
+# Настройки образа
+image:
+  repository: nexus.corp.myservices.digital/khd/rzd-med-redis
+  tag: latest
+  pullPolicy: Always
+
+# Настройки пароля (будет храниться в Secrets)
+auth:
+  enabled: true
+  password: "Q1w2e3r+"
+  secretName: "redis-secrets"
+  secretKey: "database-password"
+
+# Настройки PVC
+persistence:
+  enabled: true
+  accessModes:
+    - ReadWriteOnce
+  storage: 20Gi
+  storageClassName: rook-ceph-block
+  claimName: redis-claim-fs
+
+# Настройки проб
+probes:
+  liveness:
+    initialDelaySeconds: 30
+    periodSeconds: 10
+    timeoutSeconds: 1
+    successThreshold: 1
+    failureThreshold: 3
+  readiness:
+    initialDelaySeconds: 5
+    periodSeconds: 10
+    timeoutSeconds: 1
+    successThreshold: 1
+    failureThreshold: 3
+
+# Настройки ресурсов
+resources:
+  requests:
+    memory: "256Mi"
+    cpu: "250m"
+  limits:
+    memory: "512Mi"
+    cpu: "500m"
+
+# Namespace
+namespace: rzdm

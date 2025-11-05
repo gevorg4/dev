@@ -1,0 +1,70 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "iceberg-rest.fullname" . }}
+  labels:
+    app: {{ include "iceberg-rest.name" . }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      app: {{ include "iceberg-rest.name" . }}
+  template:
+    metadata:
+      labels:
+        app: {{ include "iceberg-rest.name" . }}
+    spec:
+      volumes:
+        - name: ca-certificates
+          configMap:
+            name: ca-certificates
+            defaultMode: 420
+      containers:
+        - name: iceberg-rest
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          # securityContext:
+          #   runAsUser: 0
+          # command:
+          #   - /bin/sh
+          #   - -c
+          #   - |
+          #     # ВРЕМЕННОЕ РЕШЕНИЕ: Запускаем с отключенной SSL проверкой
+          #     echo "ЗАПУСК С ОТКЛЮЧЕННОЙ SSL ПРОВЕРКОЙ (ТЕСТОВЫЙ РЕЖИМ)"
+          #     java -Dcom.amazonaws.sdk.disableCertChecking=true \
+          #          -Dcom.amazonaws.sdk.disableSslVerification=true \
+          #          -cp "/usr/lib/iceberg-rest/iceberg-rest-adapter.jar:/usr/lib/iceberg-rest/postgresql-42.7.3.jar" \
+          #          org.apache.iceberg.rest.RESTCatalogServer
+          ports:
+            - containerPort: {{ .Values.service.targetPort }}
+          env:
+            {{- range $name, $value := .Values.env }}
+            - name: {{ $name }}
+              value: {{ $value | quote }}
+            {{- end }}
+            - name: CATALOG_JDBC_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "iceberg-rest.fullname" . }}-secret
+                  key: catalogJdbcPassword
+          readinessProbe:
+            httpGet:
+              path: /v1/config
+              port: {{ .Values.service.targetPort }}
+            periodSeconds: 5
+            timeoutSeconds: 10
+            failureThreshold: 30
+          livenessProbe:
+            httpGet:
+              path: /v1/config
+              port: {{ .Values.service.targetPort }}
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          volumeMounts:
+            - name: ca-certificates
+              readOnly: true
+              mountPath: /etc/ssl/certs/
+          resources:
+{{ toYaml .Values.resources | indent 12 }}

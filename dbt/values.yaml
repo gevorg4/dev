@@ -1,0 +1,51 @@
+image:
+  repository: nexus.corp.myservices.digital/khd/rzd-med-dbt
+  tag: latest
+  pullPolicy: IfNotPresent
+
+starrocks:
+  fe:
+    service: kube-starrocks-fe-service
+    httpPort: 8030
+    queryPort: 9030
+  cn:
+    service: kube-starrocks-cn-service
+  database: tpcds
+  user: root
+  password: "Q1w2e3r+"
+  rzdmPassword: "sa6aeT!e"
+
+minio:
+  service: minio-svc
+  port: 9000
+  rootUser: minioadmin
+  rootPassword: Q1w2e3r+
+  bucketName: srdata
+  icebergBucketName: iceberg
+
+iceberg:
+  service: iceberg-rest
+  port: 8181
+
+volumes:
+  dbtProjects:
+    hostPath: /opt/rzd-med/volumes/airflow/dbt
+  configs:
+    hostPath: /opt/rzd-med/volumes/configs
+
+dbt:
+  uid: 50000
+  gid: 0
+  port: 8080
+  servicePort: 8001
+
+resources:
+  requests:
+    cpu: 1
+    memory: 2Gi
+  limits:
+    cpu: 2
+    memory: 4Gi
+
+init:
+  enabled: false

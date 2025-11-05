@@ -1,0 +1,5 @@
+apiVersion: v2
+name: rzd-med-dbt
+description: Helm chart for StarRocks initialization and DBT
+version: 0.1.1
+appVersion: "latest"

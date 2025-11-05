@@ -1,0 +1,40 @@
+replicaCount: 1
+
+image:
+  repository: "nexus.corp.myservices.digital/khd/rzd-med-postgres"
+  tag: "latest"
+  pullPolicy: IfNotPresent
+
+postgres:
+  user: "iceberg"
+  password: "Q1w2e3r+"
+  database: "iceberg"
+  port: 5432
+
+persistence:
+  enabled: true
+  accessMode: ReadWriteOnce
+  size: 10Gi
+  storageClass: "rook-ceph-block"
+
+resources:
+  requests:
+    cpu: "500m"
+    memory: "1Gi"
+  limits:
+    cpu: "1"
+    memory: "2Gi"
+
+livenessProbe:
+  initialDelaySeconds: 30
+  periodSeconds: 10
+  failureThreshold: 5
+
+readinessProbe:
+  initialDelaySeconds: 5
+  periodSeconds: 10
+  failureThreshold: 5
+
+service:
+  type: ClusterIP
+  port: 5432

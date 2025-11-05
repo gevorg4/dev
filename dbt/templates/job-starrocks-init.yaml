@@ -1,0 +1,62 @@
+{{- if .Values.init.enabled }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: starrocks-init
+  annotations:
+    "helm.sh/hook": post-install
+    "helm.sh/hook-weight": "-5"
+    "helm.sh/hook-delete-policy": before-hook-creation
+spec:
+  template:
+    spec:
+      containers:
+      - name: starrocks-init
+        image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        command: ["/bin/bash", "/scripts/init.sh"]
+        resources:
+          requests:
+            cpu: 100m
+            memory: 256Mi
+          limits:
+            cpu: 500m
+            memory: 1Gi
+        env:
+        - name: SR_BUCKET_ICEBERG_NAME
+          value: "{{ .Values.minio.icebergBucketName }}"
+        - name: MINIO_ROOT_USER
+          value: "{{ .Values.minio.rootUser }}"
+        - name: MINIO_ROOT_PASSWORD
+          value: "{{ .Values.minio.rootPassword }}"
+        - name: MINIO_HOST
+          value: "{{ .Values.minio.service }}"
+        - name: MINIO_PORT_API
+          value: "{{ .Values.minio.port }}"
+        - name: SR_HOST
+          value: "{{ .Values.starrocks.fe.service }}"
+        - name: SR_PORT
+          value: "{{ .Values.starrocks.fe.queryPort }}"
+        - name: SR_USER
+          value: "{{ .Values.starrocks.user }}"
+        - name: SR_PASSWORD
+          value: "{{ .Values.starrocks.password }}"
+        - name: ICEBERG_HOST
+          value: "{{ .Values.iceberg.service }}"
+        - name: ICEBERG_PORT
+          value: "{{ .Values.iceberg.port }}"
+        - name: RZDM_PASSWORD
+          value: "{{ .Values.starrocks.rzdmPassword }}"
+        volumeMounts:
+        - name: init-script
+          mountPath: /scripts
+        - name: init-script
+          mountPath: /dbt/scripts
+      restartPolicy: Never
+      volumes:
+      - name: init-script
+        configMap:
+          name: starrocks-init-script
+          defaultMode: 0777
+  backoffLimit: 1
+{{- end }}

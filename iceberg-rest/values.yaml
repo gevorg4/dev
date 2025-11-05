@@ -1,0 +1,58 @@
+replicaCount: 1
+
+image:
+  repository: nexus.corp.myservices.digital/khd/rzd-med-iceberg-rest
+  tag: 1.11.4
+  pullPolicy: IfNotPresent
+
+service:
+  type: ClusterIP
+  port: 8181
+  targetPort: 8181
+namespace: rzdm
+
+env:
+  AWS_ACCESS_KEY_ID: "xwXIEnQ4VCYfu54licXF"
+  AWS_SECRET_ACCESS_KEY: "yg1ZVzFkYR7XUCPsb0qGbnj8jkhc7qe80WIdZ2HH"
+  AWS_REGION: ru-central1
+  CATALOG_WAREHOUSE: "s3://iceberg/"
+  CATALOG_IO__IMPL: "org.apache.iceberg.aws.s3.S3FileIO"
+  # CATALOG_S3_ENDPOINT: "http://minio-api.k8s.myservices.digital"
+  CATALOG_S3_ENDPOINT: "http://minio-svc:9000"
+  CATALOG_URI: jdbc:postgresql://postgres-iceberg:5432/iceberg
+  CATALOG_JDBC_DRIVER: "org.postgresql.Driver"
+  CATALOG_JDBC_USER: iceberg
+  TZ: "Europe/Moscow"
+  # S3FILEIO_SSL_ENABLED: "true"
+  # S3FILEIO_SKIP_SSL_VALIDATION: "true"
+  CATALOG_LOG_LEVEL: DEBUG
+  
+  CATALOG_S3_PATH_STYLE_ACCESS: "true"
+  AWS_S3_PATH_STYLE_ACCESS: "true"
+  CATALOG_S3_USE_PATH_STYLE: "true"
+  AWS_S3_USE_PATH_STYLE: "true"
+  S3_PATH_STYLE_ACCESS: "true"
+
+secrets:
+  pgIcebergPass: "Q1w2e3r+"
+
+certificates:
+  enabled: false  # Временно отключаем импорт сертификатов
+
+depends:
+  postgres:
+    enabled: true
+    host: postgres-iceberg
+    port: 5432
+  mc:
+    enabled: true
+    host: minio-svc
+    port: 9000
+
+resources:
+  requests:
+    cpu: "1"
+    memory: "2Gi"
+  limits:
+    cpu: "2"
+    memory: "4Gi"

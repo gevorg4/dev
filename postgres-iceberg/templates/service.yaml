@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "postgres-iceberg.fullname" . }}
+  labels:
+    app.kubernetes.io/name: {{ include "postgres-iceberg.name" . }}
+    app.kubernetes.io/instance: {{ include "postgres-iceberg.fullname" . }}
+spec:
+  type: {{ .Values.service.type }}
+  ports:
+    - port: {{ .Values.postgres.port }}
+      targetPort: {{ .Values.postgres.port }}
+      name: postgres
+  selector:
+    app.kubernetes.io/name: {{ include "postgres-iceberg.name" . }}
+    app.kubernetes.io/instance: {{ include "postgres-iceberg.fullname" . }}

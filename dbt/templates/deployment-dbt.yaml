@@ -1,0 +1,67 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dbt
+spec:
+  selector:
+    matchLabels:
+      app: dbt
+  template:
+    metadata:
+      labels:
+        app: dbt
+    spec:
+      securityContext:
+        runAsUser: {{ .Values.dbt.uid }}
+        runAsGroup: {{ .Values.dbt.gid }}
+      containers:
+      - name: dbt
+        image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        command: 
+        - /bin/bash
+        - -c
+        - |
+          echo "DBT container is ready.";
+          echo "To run your project, execute:";
+          echo "cd /dbt && dbt deps && dbt debug && dbt run";
+          tail -f /dev/null
+        ports:
+        - containerPort: {{ .Values.dbt.port }}
+        resources:
+          requests:
+            cpu: {{ .Values.resources.requests.cpu }}
+            memory: {{ .Values.resources.requests.memory }}
+          limits:
+            cpu: {{ .Values.resources.limits.cpu }}
+            memory: {{ .Values.resources.limits.memory }}
+        volumeMounts:
+        - name: dbt-projects
+          mountPath: /dbt/projects
+        - name: dbt-profiles
+          mountPath: /dbt/.dbt/profiles.yml
+          subPath: profiles.yml
+        livenessProbe:
+          exec:
+            command: ["dbt", "--version"]
+          initialDelaySeconds: 30
+          periodSeconds: 6
+          timeoutSeconds: 5
+          failureThreshold: 15
+        readinessProbe:
+          exec:
+            command: ["dbt", "--version"]
+          initialDelaySeconds: 30
+          periodSeconds: 6
+          timeoutSeconds: 5
+          failureThreshold: 15
+      volumes:
+      - name: dbt-projects
+        hostPath:
+          path: {{ .Values.volumes.dbtProjects.hostPath }}
+      - name: dbt-profiles
+        configMap:
+          name: dbt-profiles
+          items:
+          - key: profiles.yml
+            path: profiles.yml

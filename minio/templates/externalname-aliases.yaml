@@ -1,0 +1,16 @@
+{{- $root := . }}
+{{- range .Values.aliases }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .bucket }}-{{ $root.Values.service.name }}
+  labels:
+    app: {{ $root.Values.minio.name }}
+    chart: {{ $root.Chart.Name }}-{{ $root.Chart.Version }}
+    heritage: {{ $root.Release.Service }}
+    release: {{ $root.Release.Name }}
+spec:
+  type: ExternalName
+  externalName: {{ $root.Values.service.name }}.{{ $root.Release.Namespace }}.svc.cluster.local
+{{- end }}

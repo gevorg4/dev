@@ -1,0 +1,33 @@
+######################################
+## Airflow notebooks PersistentVolumeClaim
+######################################
+{{- if and (not .Values.notebooks.persistence.existingClaim ) .Values.notebooks.persistence.enabled }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ template "airflow_notebooks_volume_claim" . }}
+  labels:
+    tier: airflow
+    component: notebooks-pvc
+    release: {{ .Release.Name }}
+    chart: "{{ .Chart.Name }}-{{ .Chart.Version }}"
+    heritage: {{ .Release.Service }}
+    {{- with .Values.labels }}
+      {{- toYaml . | nindent 4 }}
+    {{- end }}
+  {{- with .Values.notebooks.persistence.annotations }}
+  annotations: {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  accessModes: [{{ .Values.notebooks.persistence.accessMode | quote }}]
+  resources:
+    requests:
+      storage: {{ .Values.notebooks.persistence.size | quote }}
+  {{- if .Values.notebooks.persistence.storageClassName }}
+  {{- if (eq "-" .Values.notebooks.persistence.storageClassName) }}
+  storageClassName: ""
+  {{- else }}
+  storageClassName: {{ tpl .Values.notebooks.persistence.storageClassName . | quote }}
+  {{- end }}
+  {{- end }}
+{{- end }}

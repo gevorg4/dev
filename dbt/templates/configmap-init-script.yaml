@@ -1,0 +1,15 @@
+{{- if .Values.init.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: starrocks-init-script
+  annotations:
+    "helm.sh/hook": post-install
+    "helm.sh/hook-weight": "-10"
+    "helm.sh/hook-delete-policy": before-hook-creation
+data:
+  init.sh: |
+{{ .Files.Get "scripts/init.sh" | indent 4 }}
+  init.sql: |
+{{ .Files.Get "scripts/init.sql" | indent 4 }}
+{{- end }}

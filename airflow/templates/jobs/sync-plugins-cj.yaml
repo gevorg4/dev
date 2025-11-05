@@ -1,0 +1,57 @@
+{{- if .Values.pluginsSync.enabled }}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ include "airflow.fullname" . }}-plugins-sync
+spec:
+  schedule: {{ .Values.pluginsSync.schedule | quote }}
+  concurrencyPolicy: Forbid
+  suspend: {{ .Values.pluginsSync.suspend }}
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          containers:
+          - name: git-clone
+            image: {{ .Values.pluginsSync.image.repository }}:{{ .Values.pluginsSync.image.tag }}
+            command:
+            - /bin/sh
+            - -c
+            - |
+              set -e
+              echo "Начинаем клонирование репозитория..."
+              git clone https://$GIT_USERNAME:$GIT_PASSWORD@git.corp.myservices.digital/dg/rzd-medicine/airflow-dags.git /tmp/repo
+              
+              echo "Синхронизируем файлы с помощью rsync..."
+              mkdir -p /opt/airflow/plugins
+              rsync -ruv --delete --exclude='.*' /tmp/repo/plugins/ /opt/airflow/plugins/
+              
+              echo "Синхронизация завершена. Содержимое /opt/airflow/plugins:"
+              ls -la /opt/airflow/plugins/
+              echo "Всего файлов: $(find /opt/airflow/plugins -type f | wc -l)"
+            env:
+            - name: GIT_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.gitSyncSecret.secretName }}
+                  key: GIT_SYNC_USERNAME
+            - name: GIT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.gitSyncSecret.secretName }}
+                  key: GIT_SYNC_PASSWORD
+            volumeMounts:
+            - name: plugins
+              mountPath: {{ template "airflow_plugins" . }}
+              {{- if .Values.plugins.persistence.subPath }}
+              subPath: {{ .Values.plugins.persistence.subPath }}
+              {{- end }}
+          restartPolicy: Never
+          volumes:
+            {{- if .Values.plugins.persistence.enabled }}
+            - name: plugins
+              persistentVolumeClaim:
+                claimName: {{ template "airflow_plugins_volume_claim" . }}
+            {{- end }}
+      backoffLimit: 2
+{{- end }}

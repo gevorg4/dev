@@ -1,0 +1,6 @@
+apiVersion: v2
+name: iceberg-rest
+description: Helm chart for iceberg-rest (converted from docker-compose)
+type: application
+version: 0.1.1
+appVersion: "latest"

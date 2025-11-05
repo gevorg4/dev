@@ -1,0 +1,33 @@
+######################################
+## Airflow data PersistentVolumeClaim
+######################################
+{{- if and (not .Values.datapvc.persistence.existingClaim ) .Values.datapvc.persistence.enabled }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ template "airflow_datapvc_volume_claim" . }}
+  labels:
+    tier: airflow
+    component: data-pvc
+    release: {{ .Release.Name }}
+    chart: "{{ .Chart.Name }}-{{ .Chart.Version }}"
+    heritage: {{ .Release.Service }}
+    {{- with .Values.labels }}
+      {{- toYaml . | nindent 4 }}
+    {{- end }}
+  {{- with .Values.datapvc.persistence.annotations }}
+  annotations: {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  accessModes: [{{ .Values.datapvc.persistence.accessMode | quote }}]
+  resources:
+    requests:
+      storage: {{ .Values.datapvc.persistence.size | quote }}
+  {{- if .Values.datapvc.persistence.storageClassName }}
+  {{- if (eq "-" .Values.datapvc.persistence.storageClassName) }}
+  storageClassName: ""
+  {{- else }}
+  storageClassName: {{ tpl .Values.datapvc.persistence.storageClassName . | quote }}
+  {{- end }}
+  {{- end }}
+{{- end }}

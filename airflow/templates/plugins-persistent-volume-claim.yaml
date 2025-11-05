@@ -1,0 +1,33 @@
+######################################
+## Airflow plugins PersistentVolumeClaim
+######################################
+{{- if and (not .Values.plugins.persistence.existingClaim ) .Values.plugins.persistence.enabled }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ template "airflow_plugins_volume_claim" . }}
+  labels:
+    tier: airflow
+    component: plugins-pvc
+    release: {{ .Release.Name }}
+    chart: "{{ .Chart.Name }}-{{ .Chart.Version }}"
+    heritage: {{ .Release.Service }}
+    {{- with .Values.labels }}
+      {{- toYaml . | nindent 4 }}
+    {{- end }}
+  {{- with .Values.plugins.persistence.annotations }}
+  annotations: {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  accessModes: [{{ .Values.plugins.persistence.accessMode | quote }}]
+  resources:
+    requests:
+      storage: {{ .Values.plugins.persistence.size | quote }}
+  {{- if .Values.plugins.persistence.storageClassName }}
+  {{- if (eq "-" .Values.plugins.persistence.storageClassName) }}
+  storageClassName: ""
+  {{- else }}
+  storageClassName: {{ tpl .Values.plugins.persistence.storageClassName . | quote }}
+  {{- end }}
+  {{- end }}
+{{- end }}

@@ -1,0 +1,29 @@
+{{- if and .Values.ingress.enabled .Values.ingress.api.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: minio-api
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    {{- with .Values.ingress.annotations }} {{- toYaml . | nindent 4 }} {{- end }}
+    {{- with .Values.ingress.api.annotations }} {{- toYaml . | nindent 4 }} {{- end }}
+spec:
+  {{- if .Values.ingress.className }}
+  ingressClassName: {{ .Values.ingress.className }}
+  {{- end }}
+  # tls:
+  #   - hosts:
+  #       - {{ .Values.ingress.api.host | quote }}
+  #     secretName: {{ .Values.ingress.api.tlsSecretName | quote }}
+  rules:
+    - host: {{ .Values.ingress.api.host | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: minio-svc
+                port:
+                  number: {{ .Values.service.apiPort }}
+{{- end }}

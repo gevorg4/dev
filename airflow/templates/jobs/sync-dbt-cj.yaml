@@ -1,0 +1,57 @@
+{{- if .Values.dbtSync.enabled }}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ include "airflow.fullname" . }}-dbt-sync
+spec:
+  schedule: {{ .Values.dbtSync.schedule | quote }}
+  concurrencyPolicy: Forbid
+  suspend: {{ .Values.dbtSync.suspend }}
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          containers:
+          - name: git-clone
+            image: {{ .Values.dbtSync.image.repository }}:{{ .Values.dbtSync.image.tag }}
+            command:
+            - /bin/sh
+            - -c
+            - |
+              set -e
+              echo "Начинаем клонирование репозитория..."
+              git clone https://$GIT_USERNAME:$GIT_PASSWORD@git.corp.myservices.digital/dg/rzd-medicine/dbt-projects.git /tmp/repo
+              
+              echo "Синхронизируем файлы с помощью rsync..."
+              mkdir -p /opt/airflow/dbt
+              rsync -ruv --delete --exclude='.*' /tmp/repo/dbt/rzdm/ /opt/airflow/dbt/
+              
+              echo "Синхронизация завершена. Содержимое /opt/airflow/dbt:"
+              ls -la /opt/airflow/dbt/
+              echo "Всего файлов: $(find /opt/airflow/dbt -type f | wc -l)"
+            env:
+            - name: GIT_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.gitSyncSecret.secretName }}
+                  key: GIT_SYNC_USERNAME
+            - name: GIT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.gitSyncSecret.secretName }}
+                  key: GIT_SYNC_PASSWORD
+            volumeMounts:
+            - name: dbt
+              mountPath: {{ template "airflow_dbt" . }}
+              {{- if .Values.dbt.persistence.subPath }}
+              subPath: {{ .Values.dbt.persistence.subPath }}
+              {{- end }}
+          restartPolicy: Never
+          volumes:
+            {{- if .Values.dbt.persistence.enabled }}
+            - name: dbt
+              persistentVolumeClaim:
+                claimName: {{ template "airflow_dbt_volume_claim" . }}
+            {{- end }}
+      backoffLimit: 2
+{{- end }}

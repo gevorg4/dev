@@ -1,0 +1,73 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: minio-init-script
+data:
+  init-minio.sh: |
+    #!/bin/bash
+    set -e
+
+    echo "Ожидание доступности MinIO (minio-svc:9000)..."
+    max_attempts=30
+    attempt=0
+
+    # Ждём, пока mc сможет установить алиас к сервису minio-svc:9000
+    until /usr/bin/mc alias set myminio http://minio-svc:9000 "${MINIO_ROOT_USER}" "${MINIO_ROOT_PASSWORD}" >/dev/null 2>&1; do
+      attempt=$((attempt+1))
+      echo "...waiting ($attempt/$max_attempts)"
+      if [ "$attempt" -ge "$max_attempts" ]; then
+        echo "Не удалось подключиться к MinIO после ${max_attempts} попыток"
+        exit 1
+      fi
+      sleep 3
+    done
+
+    echo "Настройка MinIO..."
+
+    # Простая функция trim для MINIO_DEFAULT_BUCKETS
+    trim() {
+      local s="$1"
+      s="${s#"${s%%[![:space:]]*}"}"
+      s="${s%"${s##*[![:space:]]}"}"
+      printf '%s' "$s"
+    }
+
+    # Создаём iceberg-бакет (SR_BUCKET_ICEBERG_NAME)
+    if ! /usr/bin/mc ls "myminio/${SR_BUCKET_ICEBERG_NAME}" >/dev/null 2>&1; then
+      echo "Создаём бакет ${SR_BUCKET_ICEBERG_NAME}"
+      /usr/bin/mc mb "myminio/${SR_BUCKET_ICEBERG_NAME}" || { echo "Не удалось создать ${SR_BUCKET_ICEBERG_NAME}"; exit 1; }
+    else
+      echo "Бакет ${SR_BUCKET_ICEBERG_NAME} уже существует"
+    fi
+
+    # Создаём основной SR бакет (SR_BUCKET_NAME)
+    if ! /usr/bin/mc ls "myminio/${SR_BUCKET_NAME}" >/dev/null 2>&1; then
+      echo "Создаём бакет ${SR_BUCKET_NAME}"
+      /usr/bin/mc mb "myminio/${SR_BUCKET_NAME}" || { echo "Не удалось создать ${SR_BUCKET_NAME}"; exit 1; }
+    else
+      echo "Бакет ${SR_BUCKET_NAME} уже существует"
+    fi
+
+    # Ставим public-политику
+    /usr/bin/mc policy set public "myminio/${SR_BUCKET_ICEBERG_NAME}" || echo "Не удалось установить политику для ${SR_BUCKET_ICEBERG_NAME}"
+    /usr/bin/mc policy set public "myminio/${SR_BUCKET_NAME}" || echo "Не удалось установить политику для ${SR_BUCKET_NAME}"
+
+    # Дополнительные бакеты из MINIO_DEFAULT_BUCKETS (если заданы)
+    if [ -n "${MINIO_DEFAULT_BUCKETS:-}" ]; then
+      IFS=',' read -ra buckets <<< "${MINIO_DEFAULT_BUCKETS}"
+      for b in "${buckets[@]}"; do
+        b=$(trim "$b")
+        if [ -n "$b" ]; then
+          if ! /usr/bin/mc ls "myminio/${b}" >/dev/null 2>&1; then
+            echo "Создаём дополнительный бакет ${b}"
+            /usr/bin/mc mb "myminio/${b}" || { echo "Не удалось создать ${b}"; exit 1; }
+          else
+            echo "Бакет ${b} уже существует"
+          fi
+          /usr/bin/mc policy set public "myminio/${b}" || echo "Не удалось установить политику для ${b}"
+          sleep 1
+        fi
+      done
+    fi
+
+    echo "MinIO настроен"

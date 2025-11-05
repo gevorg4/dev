@@ -1,0 +1,25 @@
+# apiVersion: v1
+# kind: Service
+# metadata:
+#   annotations:
+#     argocd.argoproj.io/compare-options: IgnoreExtraneous
+#   labels:
+#     app.kubernetes.io/component: fe
+#     app.starrocks.ownerreference/name: kube-starrocks
+#   name: kube-starrocks-fe-mysql
+# spec:
+#   ipFamilies:
+#   - IPv4
+#   ipFamilyPolicy: SingleStack
+#   ports:
+#   - appProtocol: mysql
+#     name: query-port-mysql
+#     port: 9030
+#     protocol: TCP
+#     targetPort: 9030
+#   publishNotReadyAddresses: true
+#   selector:
+#     app.kubernetes.io/component: fe
+#     app.starrocks.ownerreference/name: kube-starrocks-fe
+#   sessionAffinity: None
+#   type: ClusterIP

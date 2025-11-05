@@ -1,0 +1,80 @@
+# MinIO Image Configuration
+image:
+  repository: nexus.corp.myservices.digital/khd/minio
+  tag: RELEASE.2024-06-29T01-20-47Z
+  pullPolicy: IfNotPresent
+
+# Init (mc) image
+init:
+  enabled: false
+  image:
+    repository: nexus.corp.myservices.digital/khd/rzd-med-mc-s3
+    tag: latest
+    pullPolicy: IfNotPresent
+
+# MinIO Environment Variables
+minio:
+  name: minio
+  rootUser: minioadmin
+  rootPassword: "Q1w2e3r+"
+  domain: minio
+  region: ru-central1
+  defaultBuckets: "airflow,bucket-dbt,bucket-dags"
+  srBucketName: "srdata"
+  icebergBucketName: "iceberg"
+  publicApiUrl: "https://minio-api.k8s.myservices.digital"
+  publicConsoleUrl: "https://minio-console.k8s.myservices.digital"
+
+# Service Configuration
+service:
+  name: minio-svc
+  apiPort: 9000
+  consolePort: 9001
+  type: ClusterIP
+
+aliases:
+  - bucket: "iceberg"
+  # - bucket: {{ .Values.minio.srBucketName }}
+
+# Storage Configuration
+persistence:
+  data:
+    size: 20Gi
+    storageClass: "rook-ceph-block"
+    accessMode: ReadWriteOnce
+  config:
+    size: 1Gi
+    storageClass: "rook-ceph-block"
+    accessMode: ReadWriteOnce
+
+# Resource Limits
+resources:
+  requests:
+    memory: "512Mi"
+    cpu: "250m"
+  limits:
+    memory: "1Gi"
+    cpu: "500m"
+
+# Ingress Configuration
+ingress:
+  enabled: true
+
+  className: ""
+  annotations: {}
+
+  api:
+    enabled: true
+    host: "minio-api.k8s.myservices.digital"
+    # tlsSecretName: "wildcard-k8s-digital-services-150825-cert"
+    annotations: {}
+
+  console:
+    enabled: true
+    host: "minio-console.k8s.myservices.digital"
+    tlsSecretName: "wildcard-k8s-digital-services-150825-cert"
+    annotations: {}
+
+# Additional Settings
+hostname: minio
+timezone: Europe/Moscow

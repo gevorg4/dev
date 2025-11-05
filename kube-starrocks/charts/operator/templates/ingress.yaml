@@ -1,0 +1,45 @@
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: starrocks-mysql-ingress
+  namespace: rzdm
+  annotations:
+    nginx.ingress.kubernetes.io/backend-protocol: "TCP"
+spec:
+  ingressClassName: nginx
+  rules:
+  - host: starrocks-mysql.k8s.myservices.digital
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: kube-starrocks-fe-mysql
+            port:
+              number: 9030
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: starrocks-fe-ingress
+  namespace: rzdm
+  annotations:
+    nginx.ingress.kubernetes.io/backend-protocol: "HTTP"
+spec:
+  tls:
+    - hosts:
+        - starrocks.k8s.myservices.digital
+      secretName: wildcard-k8s-digital-services-150825-cert
+  rules:
+    - host: starrocks.k8s.myservices.digital
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: kube-starrocks-fe-service
+                port:
+                  number: 8030

@@ -1,0 +1,29 @@
+{{- if and .Values.ingress.enabled .Values.ingress.console.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: minio-console
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    {{- with .Values.ingress.annotations }} {{- toYaml . | nindent 4 }} {{- end }}
+    {{- with .Values.ingress.console.annotations }} {{- toYaml . | nindent 4 }} {{- end }}
+spec:
+  {{- if .Values.ingress.className }}
+  ingressClassName: {{ .Values.ingress.className }}
+  {{- end }}
+  tls:
+    - hosts:
+        - {{ .Values.ingress.console.host | quote }}
+      secretName: {{ .Values.ingress.console.tlsSecretName | quote }}
+  rules:
+    - host: {{ .Values.ingress.console.host | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: minio-svc
+                port:
+                  number: {{ .Values.service.consolePort }}
+{{- end }}
